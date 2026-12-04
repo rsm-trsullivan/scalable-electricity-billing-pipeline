@@ -1,172 +1,92 @@
 # Scalable Electricity Billing Pipeline
 
-**Multi-engine data processing, full-record validation, and analytical storage optimization**
+**Turning millions of electricity records into accurate, analysis-ready customer bills.**
 
-A reproducible, local data engineering project that converts eight relational electricity billing tables into validated customer bills, region-partitioned Parquet datasets, and SQL-based reports. The same billing transformation is implemented in Pandas, Dask, and PySpark; DuckDB serves analytical queries and optionally compacts the output.
+How can an electricity provider process millions of meter readings, customer accounts, and pricing records without slowing down or running out of memory?
 
-The project investigates when parallel execution pays off, how memory and output materialization constrain scalability, and how physical storage design affects downstream analytics. It extends a UC San Diego DSC 204 coursework implementation into a configurable command-line application and a reproducible experimental study.
+This Python project builds a monthly billing workflow, compares three ways of processing the same data, and creates a compact dataset for reporting. It began as coursework in UC San Diego's Scalable Data Systems course (DSC 204) and grew into a standalone application and performance engineering study.
 
 ## Results at a glance
 
-| Result | Observed outcome |
-|---|---:|
-| Largest synthetic workload | **23,419,870 input records** |
-| Validated output at 20x | **4,452,260 customer bills** |
-| Integrated Dask + DuckDB execution | **27.78 s** before publication (one run) |
-| Dask native write vs. Pandas at 20x | **40.1% lower median runtime** |
-| Compaction at 20x | **200 to 10 files**, 16.2% smaller output |
-| Compaction at 10x | **49.4% lower sum of four query medians** |
+| Achievement | Result |
+| --- | ---: |
+| Input records in the largest test | **23.42 million** |
+| Customer bills validated | **4.45 million** |
+| Complete processing, validation and reporting | **27.78 seconds** |
+| Faster billing computation and file writing with Dask vs. Pandas | **40.1% lower median runtime** |
+| Fewer output files after storage optimization | **95% reduction** |
+| Faster downstream analytics | **49.4% lower sum of four query medians** |
 
-All measurements are from local, single-machine execution on replicated course data, not a production cluster. The 20x Dask result uses 2 GiB per worker after the 1 GiB configuration failed. Validation compares bills with the Pandas reference using declared tolerances; compaction is checked for exact record preservation. See the [technical case study](docs/technical_case_study.md) for configurations, failure cases, and limitations.
+The complete pipeline time is from one 20x run, measured before publication. The compute/write comparison is based on five timed runs per engine at 20x; the query result is from a separate 10x experiment. All workloads are synthetic replicas of course data, processed on one machine. [See the evidence and experiment settings.](evidence/README.md)
 
-![System architecture](assets/architecture.png)
+## What the application does
 
-## Why the architecture matters
+1. **Read the data:** combine eight related tables covering customers, buildings, meters, usage, electricity rates and account adjustments.
+2. **Calculate bills:** measure electricity use, allocate shared usage for spaces without individual meters, apply pricing tiers and include balances or credits.
+3. **Check the results:** compare every bill with a reference implementation and check that each expected account appears exactly once.
+4. **Organize the output:** save the bills in compressed Parquet files, grouped by region. Optionally combine smaller files into fewer files and verify that no records change.
+5. **Generate reports:** summarize billing amounts, regional activity, customer classes and high electricity usage. Publish the output only after the checks succeed.
 
-- **Computation:** calculate meter consumption, allocate unmetered usage by occupied floor area, apply progressive tariffs, and reconcile ledger events for active accounts.
-- **Reliability:** preserve relational keys when generating synthetic workloads; validate every output bill in bounded batches and check global account coverage.
-- **Storage:** write Snappy-compressed Parquet directly from each engine, avoiding mandatory full-result collection for Dask and Spark.
-- **Serving:** optionally compact by region using DuckDB, verify exact record equality, and generate four analytical reports.
-- **Publication:** stage output locally and publish only after checks and reports succeed; refuse to overwrite an existing destination.
+![Pipeline architecture showing billing computation, validation, storage and reporting](assets/architecture.png)
 
-## Performance evidence
+## What I learned
 
-![Runtime scaling for native Parquet output](assets/runtime_scaling.png)
+### 1. The best processing tool depends on the workload
 
-| Scale | Bills | Pandas | Dask | Spark |
-|---|---:|---:|---:|---:|
-| 1x | 222,613 | 0.489 s | 2.051 s | 2.465 s |
-| 5x | 1,113,065 | 2.446 s* | 3.531 s | 5.946 s |
-| 10x | 2,226,130 | 5.682 s | 5.105 s | 12.145 s |
-| 20x | 4,452,260 | 15.774 s | 9.451 s** | 19.193 s |
+Pandas is fastest on small datasets because it has less setup and coordination overhead. Dask divides work across parallel workers, which paid off as the dataset grew. Spark produced the smallest native output files in our tests.
 
-Median of five timed native compute/write runs per successful configuration. Startup, validation, and compaction are excluded. *Pandas 5x is a documented repeat after an anomalously slow session. **Dask's worker limit increased from 1 to 2 GiB at 20x; its original configuration failed. All original observations are retained in `evidence/`.
+![Median billing computation and Parquet writing time across workload sizes](assets/runtime_scaling.png)
 
-![DuckDB query performance after compaction](assets/parquet_compaction.png)
+At the largest workload, Dask completed computation and writing in a median of **9.45 seconds**, compared with **15.77 seconds for Pandas** and **19.19 seconds for Spark**.
 
-At 10x, rewriting Dask's 200 Parquet files into ten region-partitioned files reduced storage from 78.481 to 60.847 MiB and the sum of four DuckDB query medians from 84.731 to 42.876 ms. The measured median rewrite took 0.495 s, implying an estimated break-even of 12 batches of four queries (excluding validation and operational costs).
+Dask initially failed with a 1 GiB memory limit per worker. Increasing that limit to 2 GiB restored successful execution. This is a resource-adjusted comparison, not a comparison under identical memory limits. The original failure and the unusually slow Pandas 5x session are retained in the evidence.
 
-## Quick start
+### 2. How data is stored matters just as much as how it is processed
 
-### 1. Environment
+Writing hundreds of small files can make analytical queries less efficient. I used DuckDB to combine Dask's output into one Parquet file per region while checking that every record was preserved.
 
-The measured environment used Python 3.12.16 on Linux ARM64 and Java 17 for Spark. Install from the tested lock file if available on your platform. The unpinned `requirements.txt` is an alternative direct-dependency specification, not an exact reproduction of the benchmark environment.
+![DuckDB query times before and after Parquet compaction](assets/parquet_compaction.png)
 
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-lock.txt
-python -m pip check
-```
+At 10x (2.23 million bills), this reduced the sum of median runtimes for four analytical queries from 84.73 to 42.88 milliseconds. At 20x, the same storage strategy reduced 200 files to 10 and saved 16.2% of disk space compared with the native Dask output.
 
-For a Conda-managed Python 3.12 environment, use the same `pip install` commands in that environment. Set up Java separately for Spark. The tested PySpark/Pandas pairing emitted compatibility and deprecation warnings, but the regression suite passed. Other platforms and package versions have not been verified.
+### 3. Fast results still need to be correct
 
-In environments with a preinstalled Spark distribution, avoid mixing its `SPARK_HOME` or `PYTHONPATH` with the project's PySpark installation. The commands below use `env -u` for that reason (Linux/macOS shell).
+The complete 20x pipeline took 27.78 seconds before publication. More than half of that time was spent checking billing results and verifying that the storage rewrite preserved them. This is an intentional trade-off: reliable billing matters more than a fast but unverified result.
 
-### 2. Source data
+## Explore the project
 
-The pipeline requires the original `NY_Electricity_Billing_Dataset/` from the DSC 204 electricity billing exercise. The large source and generated datasets are intentionally excluded from the repository by default. Obtain the original dataset through an authorized source; this repository does not provide a public dataset download.
+| If you want to... | Start here |
+| --- | --- |
+| Run the application or regenerate the figures | [Getting started](docs/getting_started.md) |
+| Understand the engineering decisions, including failures and fixes | [Technical case study](docs/technical_case_study.md) |
+| See how performance was measured and reproduce the experiments | [Benchmark methodology](docs/methodology.md) |
+| Understand the input tables, bill calculations and reports | [Data dictionary](docs/data_dictionary.md) |
+| Inspect the actual measurements and validation records | [Experimental evidence](evidence/README.md) |
 
-Place the original dataset at the project root, with `data/` containing the eight `*.csv.gz` tables and `partitioned_by_region/` containing regional CSV files. See the [data dictionary](docs/data_dictionary.md) for the expected layout. The source is required even for validating generated replicas.
+**Try it without the original dataset:** the included measurement files let you regenerate the publication figures using Pandas and Matplotlib. Running the billing application itself requires access to the original course dataset. See [getting started](docs/getting_started.md) for both options.
 
-### 3. Run a small pipeline
+## Tools and repository layout
 
-```bash
-env -u SPARK_HOME -u PYTHONPATH python -m src.generate_scaled_dataset --scale 1
-
-env -u SPARK_HOME -u PYTHONPATH python -m src.pipeline \
-  --dataset-root datasets/scale_1x --engine pandas --compact \
-  --output-dir output/billing_1x
-```
-
-Use a new output path each time. `python -m src.pipeline --help` lists all parameters.
-
-### 4. Reproduce the flagship configuration (optional)
-
-Check available RAM, container limits, and disk space first. Four 2 GiB workers have a combined configured worker limit of 8 GiB, excluding driver and other processes. The measured RSS is not a maximum resource guarantee.
-
-```bash
-env -u SPARK_HOME -u PYTHONPATH python -m src.generate_scaled_dataset --scale 20
-
-env -u SPARK_HOME -u PYTHONPATH python -m src.pipeline \
-  --dataset-root datasets/scale_20x --engine dask --cores 4 \
-  --dask-memory-limit 2GiB --compact --output-dir output/billing_20x
-```
-
-For Spark, select `--engine spark --cores 4 --spark-driver-memory 2g --shuffle-partitions 8`. Omit `--compact` to retain native file organization. The CLI does not automatically switch engines or retry with larger memory allocations.
-
-### 5. Explore the output
+| Tool | Role in this project |
+| --- | --- |
+| Python / Pandas | Billing logic and reference implementation |
+| Dask / PySpark | Parallel billing computation |
+| PyArrow / Parquet | Efficient column-based file storage and batch validation |
+| DuckDB / SQL | File compaction and analytical queries |
+| pytest / Matplotlib | Automated tests and performance figures |
 
 ```text
-output/billing_20x/
-  parquet/region_id=1/part-000.parquet
-  ...
-  parquet/region_id=10/part-000.parquet
-  reports/billing_summary.csv
-  reports/regional_summary.csv
-  reports/customer_segmentation.csv
-  reports/high_consumption.csv
-  validation.json
-  run_metadata.json
+src/          Application, billing engines, validation and reporting
+benchmarks/   Scripts for measuring performance
+tests/        Automated correctness and integration checks
+scripts/      Rebuild figures and curate experimental evidence
+docs/         Setup instructions, technical write-up and data guide
+assets/       Charts and architecture diagram
+evidence/     Saved measurements, execution plans and validation results
 ```
 
-Query the curated dataset directly with DuckDB:
-
-```python
-import duckdb
-
-with duckdb.connect() as con:
-    print(con.execute("""
-        SELECT region_id, customer_class, COUNT(*) AS bills,
-               SUM(consumption_kwh) AS usage_kwh,
-               SUM(amount_due) AS total_amount_due
-        FROM read_parquet('output/billing_20x/parquet/*/*.parquet',
-                          hive_partitioning = true)
-        GROUP BY region_id, customer_class
-        ORDER BY region_id, customer_class
-    """).df())
-```
-
-`amount_due` is billed amount due, not cash receipts or realized revenue.
-
-## Tests and reproducibility
-
-The full pre-publication suite recorded **41 passing tests** (33 PySpark/Pandas warnings); the three subsequently added publication tests also passed separately. Re-run the complete suite after installing the dependencies and source data:
-
-```bash
-env -u SPARK_HOME -u PYTHONPATH \
-  PYSPARK_PYTHON="$PWD/.venv/bin/python" \
-  PYSPARK_DRIVER_PYTHON="$PWD/.venv/bin/python" \
-  BILLING_DATASET_ROOT="$PWD/NY_Electricity_Billing_Dataset" \
-  python -m pytest -q -rs
-```
-
-**No billing data is needed to regenerate the publication figures** from the included curated evidence (after installing Pandas and Matplotlib):
-
-```bash
-python scripts/prepare_publication.py --figures-only
-```
-
-- [Experimental methodology and reproduction commands](docs/methodology.md)
-- [Technical case study and results](docs/technical_case_study.md)
-- [Evidence provenance](evidence/provenance.json)
-- [Flagship execution metadata](evidence/pipeline_run/run_metadata.json)
-- [Flagship validation record](evidence/pipeline_run/validation.json)
-
-## Repository guide
-
-| Path | Purpose |
-|---|---|
-| `src/` | Billing engines, workload generator, validation, storage, reporting, CLI |
-| `benchmarks/` | Collection, data scaling, native writing, SQL queries, compaction |
-| `tests/` | Unit, integration, correctness and publication tests |
-| `scripts/prepare_publication.py` | Evidence curation and figure regeneration |
-| `evidence/` | Selected CSV measurements, metadata, and execution plans |
-| `assets/` | Reproducible figures |
-| `docs/` | Case study, methodology and data dictionary |
+The project recorded 41 passing regression tests and three additional passing publication tests. [Test instructions](docs/getting_started.md#run-the-tests) are available in the setup guide.
 
 ## Scope and attribution
 
-This is a production-style educational demonstration, not a production utility billing service. It assumes the September 2026 course billing period and source schema, replicated workload distributions, and single-writer local publication. No multi-node, cloud-cost, concurrent-query or independent real-world tariff validation claims are made.
-
-Origin: UC San Diego DSC 204, Scalable Data Systems, electricity billing exercises (HW2 and HW3). The course problem and source dataset originate from the course; the standalone implementations, experiments, orchestration and reporting extend that work. Dataset redistribution and third-party material are subject to their applicable permissions. No license for the course dataset is implied by this repository.
+This is a local, educational data engineering project, not a production billing service. The scaled datasets repeat course records rather than represent independent real customers. Billing checks establish agreement with the Pandas reference within specified tolerances, not independent certification of real-world tariff accuracy. The original course dataset is excluded; obtain it through an authorized source. The course problem and dataset originate from UC San Diego DSC 204 (HW2 and HW3); this project extends that work with reusable implementations, experiments, validation, orchestration and reporting.
