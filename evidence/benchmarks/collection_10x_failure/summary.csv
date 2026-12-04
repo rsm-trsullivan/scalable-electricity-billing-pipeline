@@ -1,0 +1,4 @@
+scale,engine,bills,input_rows,dataset_mib,returncode,status,runs,speedup_vs_pandas,median_seconds,mean_seconds,min_seconds,max_seconds,std_seconds,bills_per_second,median_peak_rss_mib,max_peak_rss_mib,median_rss_increase_mib
+10,dask,2226130,11709950,191.53985500335693,1,failed,0,,,,,,,,,,
+10,pandas,2226130,11709950,191.53985500335693,0,ok,5,1.0,4.448353042942472,4.453306534979492,4.230439292965457,4.630882585071959,0.17539360885989702,500439.14646834595,2828.45703125,2894.30859375,1692.03515625
+10,spark,2226130,11709950,191.53985500335693,1,failed,2,,,,,,,,,,

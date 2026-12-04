@@ -1,0 +1,2 @@
+scale,engine,bills,input_rows,dataset_mib,returncode,status,runs,median_seconds,mean_seconds,min_seconds,max_seconds,std_seconds,bills_per_second,median_peak_rss_mib,max_peak_rss_mib,median_rss_increase_mib,speedup_vs_pandas,median_output_mib,median_parquet_files
+20,dask,4452260,23419870,384.35303688049316,0,ok,5,9.451094879070297,9.219216087390668,8.798101378954016,9.529278920963407,0.3774732775373037,471084.0444380311,3388.90234375,3525.45703125,1635.55078125,,145.1006555557251,200.0

@@ -1,0 +1,12 @@
+{
+  "execution": "local Spark JVM",
+  "master": "local[4]",
+  "spark_version": "4.3.0",
+  "java_version": "17.0.17",
+  "shuffle_partitions": "8",
+  "aqe": "true",
+  "arrow_conversion": "true",
+  "driver_memory": "2g",
+  "input_layout": "regional gzip files",
+  "output_partitions": 32
+}

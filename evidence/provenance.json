@@ -1,0 +1,24 @@
+{
+  "runs": {
+    "collection_scaling": "results/data_scaling/20261204T010031_622734Z",
+    "collection_10x_failure": "results/data_scaling/20261204T011249_330486Z",
+    "parquet_main": "results/parquet_output/20261204T022921_234116Z",
+    "parquet_pandas_5x_repeat": "results/parquet_output/20261204T024313_947625Z",
+    "parquet_20x_smoke": "results/parquet_output/20261204T031343_486399Z",
+    "parquet_20x_dask_adjusted": "results/parquet_output/20261204T031819_294674Z",
+    "parquet_20x_pandas_spark": "results/parquet_output/20261204T032139_271225Z",
+    "strong_1": "results/strong_scaling/cores_1/20261204T025442_781639Z",
+    "strong_2": "results/strong_scaling/cores_2/20261204T030025_790908Z",
+    "strong_4": "results/strong_scaling/cores_4/20261204T030441_160219Z",
+    "duckdb": "results/duckdb_queries/20261204T024822_792230Z",
+    "compaction": "results/parquet_compaction/20261204T025213_977855Z",
+    "baseline": "results/end_to_end/20261204T003559_689419Z"
+  },
+  "flagship": "output/billing_20x",
+  "notes": [
+    "Pandas 5x repeat selected explicitly; original retained.",
+    "Dask 20x uses 2 GiB per worker; 1 GiB failure retained in smoke run.",
+    "Raw logs, generated data and account-level results are excluded.",
+    "Figures use observed summary values; no synthetic performance numbers."
+  ]
+}

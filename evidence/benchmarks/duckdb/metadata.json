@@ -1,0 +1,26 @@
+{
+  "upstream_run": "results/parquet_output/20261204T022921_234116Z",
+  "duckdb_version": "2.0.1",
+  "python": "3.12.16",
+  "platform": "Linux-6.12.76-linuxkit-aarch64-with-glibc2.39",
+  "scales": [
+    1,
+    5,
+    10
+  ],
+  "threads": 4,
+  "warmups": 2,
+  "runs": 10,
+  "region": 3,
+  "high_usage_threshold_kwh": 1000.0,
+  "seed": 42,
+  "queries": {
+    "q1_total": "SELECT count(*) AS bills, sum(amount_due) AS amount_due\n                   FROM read_parquet(?, hive_partitioning=true)",
+    "q2_region": "SELECT count(*) AS bills, sum(consumption_kwh) AS consumption_kwh,\n                          sum(amount_due) AS amount_due\n                   FROM read_parquet(?, hive_partitioning=true) WHERE region_id = ?",
+    "q3_grouped": "SELECT region_id, customer_class, count(*) AS bills,\n                            sum(consumption_kwh) AS consumption_kwh, sum(amount_due) AS amount_due\n                     FROM read_parquet(?, hive_partitioning=true)\n                     GROUP BY region_id, customer_class ORDER BY region_id, customer_class",
+    "q4_high_usage": "SELECT count(*) AS bills, sum(consumption_kwh) AS consumption_kwh\n                         FROM read_parquet(?, hive_partitioning=true) WHERE consumption_kwh > ?"
+  },
+  "timing": "SQL execute + fetchall; excludes connection setup, comparison and EXPLAIN ANALYZE",
+  "cache": "Repeated local queries; OS/engine caches not cleared; randomized per-round order",
+  "aggregate_validation": "Exact dimensions/counts; numeric math.isclose rel_tol=1e-7 abs_tol=0.01"
+}

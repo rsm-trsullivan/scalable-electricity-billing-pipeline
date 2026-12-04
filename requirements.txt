@@ -1,0 +1,10 @@
+pandas
+numpy
+pyarrow
+dask[dataframe]
+distributed
+pyspark
+duckdb
+psutil
+pytest
+matplotlib

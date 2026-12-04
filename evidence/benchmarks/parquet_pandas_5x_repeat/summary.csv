@@ -1,0 +1,2 @@
+scale,engine,bills,input_rows,dataset_mib,returncode,status,runs,median_seconds,mean_seconds,min_seconds,max_seconds,std_seconds,bills_per_second,median_peak_rss_mib,max_peak_rss_mib,median_rss_increase_mib,speedup_vs_pandas,median_output_mib,median_parquet_files
+5,pandas,1113065,5854990,95.48061656951904,0,ok,5,2.4456566679291427,2.4830843343632294,2.43718770891428,2.5866121270228177,0.06320851242130342,455119.0748055763,1892.27734375,1919.74609375,801.0078125,1.0,37.483224868774414,10.0

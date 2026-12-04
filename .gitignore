@@ -1,0 +1,32 @@
+
+# Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+/test.ipynb
+
+# Operating system
+.DS_Store
+
+# Local configuration
+.env
+.env.local
+
+# Source and generated datasets
+/NY_Electricity_Billing_Dataset/
+/datasets/
+/output/
+
+# Raw benchmark artifacts
+/results/
+
+# Spark runtime artifacts
+spark-warehouse/
+metastore_db/
+derby.log

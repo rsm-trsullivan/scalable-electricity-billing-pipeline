@@ -1,0 +1,101 @@
+{
+  "status": "ok",
+  "started_utc": "2026-12-04T03:36:21.572273+00:00",
+  "completed_utc": "2026-12-04T03:36:49.320433+00:00",
+  "settings": {
+    "engine": "dask",
+    "cores": 4,
+    "dask_memory_limit": "2GiB",
+    "spark_driver_memory": "2g",
+    "shuffle_partitions": 8,
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "2GiB",
+    "compact": true,
+    "row_group_size": 65536,
+    "batch_size": 65536,
+    "region": 3,
+    "threshold": 1000.0,
+    "sample_interval": 0.05
+  },
+  "engine_settings": {
+    "compression": "snappy",
+    "partition_by": "region_id",
+    "output": "parquet",
+    "execution": "local distributed",
+    "workers": 4,
+    "threads_per_worker": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "memory_limit_bytes_per_worker": [
+      2147483648,
+      2147483648,
+      2147483648,
+      2147483648
+    ]
+  },
+  "scale": 20,
+  "expected_bills": 4452260,
+  "input_rows": 23419870,
+  "versions": {
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "pyarrow": "26.0.1",
+    "dask": "2026.11.0",
+    "distributed": "2026.11.0",
+    "pyspark": "4.3.0",
+    "duckdb": "2.0.1",
+    "psutil": "7.2.2"
+  },
+  "python": "3.12.16",
+  "platform": "Linux-6.12.76-linuxkit-aarch64-with-glibc2.39",
+  "timings_seconds": {
+    "reference_seconds": 0.9185645419638604,
+    "engine_startup_seconds": 1.8660197510616854,
+    "compute_write_seconds": 8.359133629011922,
+    "engine_shutdown_seconds": 0.20497100008651614,
+    "billing_validation_seconds": 12.260890422039665,
+    "compaction_seconds": 0.8867234169738367,
+    "compaction_validation_seconds": 2.952075792942196,
+    "reports_seconds": 0.10626354103442281
+  },
+  "compute_write_memory": {
+    "baseline_rss_mib": 767.140625,
+    "peak_rss_mib": 3047.390625,
+    "rss_increase_mib": 2280.25,
+    "samples": 155
+  },
+  "initial_storage": {
+    "bills": 4452260,
+    "parquet_files": 200,
+    "output_mib": 145.1006555557251,
+    "region_directories": 10
+  },
+  "final_storage": {
+    "bills": 4452260,
+    "parquet_files": 10,
+    "output_mib": 121.56160926818848,
+    "region_directories": 10
+  },
+  "analytics": {
+    "report_rows": {
+      "q1_total": 1,
+      "q2_region": 1,
+      "q3_grouped": 20,
+      "q4_high_usage": 1
+    },
+    "report_bill_counts": {
+      "q1_total": 4452260,
+      "q2_region": 410340,
+      "q3_grouped": 4452260,
+      "q4_high_usage": 609340
+    },
+    "region": 3,
+    "high_consumption_threshold_kwh": 1000.0
+  },
+  "elapsed_before_publication_seconds": 27.783431055024266,
+  "timing_note": "One execution, not a benchmark median; elapsed includes validation, startup and reports.",
+  "memory_note": "Sampled summed process-tree RSS during compute/write only; not full job peak or exact RAM."
+}

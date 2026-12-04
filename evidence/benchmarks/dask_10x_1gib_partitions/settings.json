@@ -1,0 +1,18 @@
+{
+  "execution": "local distributed scheduler",
+  "workers": 4,
+  "threads_per_worker": [
+    1,
+    1,
+    1,
+    1
+  ],
+  "memory_limit_bytes_per_worker": [
+    1073741824,
+    1073741824,
+    1073741824,
+    1073741824
+  ],
+  "input_layout": "regional gzip files",
+  "collection_mode": "partitions"
+}

@@ -1,0 +1,34 @@
+{
+  "scales": [
+    10
+  ],
+  "engine_order": [
+    "spark",
+    "dask"
+  ],
+  "seed": 42,
+  "cores": 2,
+  "dask_memory_limit": "2GiB",
+  "spark_driver_memory": "2g",
+  "shuffle_partitions": 8,
+  "warmups": 2,
+  "timed_runs": 5,
+  "sample_interval": 0.05,
+  "validation_batch_size": 65536,
+  "python": "3.12.16",
+  "platform": "Linux-6.12.76-linuxkit-aarch64-with-glibc2.39",
+  "visible_cpus": 6,
+  "system_ram_bytes": 33601228800,
+  "versions": {
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "dask": "2026.11.0",
+    "distributed": "2026.11.0",
+    "pyspark": "4.3.0",
+    "pyarrow": "26.0.1",
+    "psutil": "7.2.2"
+  },
+  "timing_scope": "input reads + billing + native parquet write; excludes startup, read-back validation and cleanup",
+  "memory_scope": "sampled summed process-tree RSS during write workload; shared pages may be double-counted",
+  "output_layout": "Hive region_id, Snappy; engine-native file counts and row group sizes"
+}

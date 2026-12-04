@@ -1,0 +1,35 @@
+{
+  "scales": [
+    1,
+    2,
+    5
+  ],
+  "engine_order": [
+    "dask",
+    "pandas",
+    "spark"
+  ],
+  "seed": 42,
+  "cores": 4,
+  "shuffle_partitions": 8,
+  "dask_memory_limit": "1GiB",
+  "warmups": 2,
+  "timed_runs": 5,
+  "sample_interval_seconds": 0.05,
+  "platform": "Linux-6.12.76-linuxkit-aarch64-with-glibc2.39",
+  "python": "3.12.16",
+  "visible_cpus": 6,
+  "system_ram_bytes": 33601228800,
+  "versions": {
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "dask": "2026.11.0",
+    "distributed": "2026.11.0",
+    "pyspark": "4.3.0",
+    "pyarrow": "26.0.1",
+    "psutil": "7.2.2"
+  },
+  "timing_scope": "input loading + plan construction + billing + full local Pandas result collection; excludes startup and validation",
+  "memory_scope": "sampled sum of driver and descendant RSS during execution; includes retained original reference and runtime baseline; shared pages can be double counted; validation excluded",
+  "cache_policy": "no explicit intermediate persistence; OS/runtime caches may be warm"
+}

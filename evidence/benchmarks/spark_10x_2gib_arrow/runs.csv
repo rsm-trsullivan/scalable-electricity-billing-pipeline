@@ -1,0 +1,2 @@
+scale,engine,phase,run,seconds,bills,validated,baseline_rss_mib,peak_rss_mib,rss_increase_mib,memory_samples
+10,spark,warmup,1,14.517013091011904,2226130,True,689.53515625,3364.984375,2675.44921875,275
