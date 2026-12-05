@@ -216,8 +216,12 @@ def generate_scaled_dataset(source, output, scale, compresslevel=6):
     source, output = Path(source).resolve(), Path(output).resolve()
     if not isinstance(scale, int) or scale < 1:
         raise ValueError("Scale must be a positive integer")
-    if output.exists() or output == source or source in output.parents or output in source.parents:
-        raise ValueError("Output must be a new directory separate from the source dataset")
+    if output.exists():
+        raise FileExistsError(
+        f"Output already exists: {output}. Choose a new path."
+    )
+    if output == source or source in output.parents or output in source.parents:
+        raise ValueError("Output must be separate from the source dataset")
     if not 1 <= compresslevel <= 9:
         raise ValueError("Compression level must be between 1 and 9")
     raw = source / "data"
