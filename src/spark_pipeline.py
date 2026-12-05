@@ -16,7 +16,7 @@ from pyspark.sql.types import (
     BooleanType,
 )
 
-from src.billing_contract import (
+from .billing_contract import (
     BILLING_DATE,
     BILLING_PERIOD,
     BILL_COLUMNS,

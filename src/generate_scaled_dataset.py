@@ -15,7 +15,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from src.billing_contract import REGIONAL_TABLES
+from .billing_contract import REGIONAL_TABLES
 
 TABLES = ("regions", "tariffs", "buildings", "spaces", "accounts", "meters", "meter_readings", "ledger")
 PK = {"regions": "region_id", "tariffs": "tariff_id", "buildings": "building_id", "spaces": "space_id", "accounts": "account_id", "meters": "meter_id", "ledger": "ledger_event_id"}

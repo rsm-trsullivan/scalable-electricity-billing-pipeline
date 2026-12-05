@@ -9,7 +9,7 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 
-from src.billing_contract import (
+from .billing_contract import (
     BILLING_DATE,
     BILLING_PERIOD,
     BILL_COLUMNS,

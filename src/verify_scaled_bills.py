@@ -57,7 +57,7 @@ def verify_replication(base, scaled, manifest):
 
 
 def main(argv=None):
-    from src.pandas_pipeline import compute_bills_pandas
+    from .pandas_pipeline import compute_bills_pandas
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path("NY_Electricity_Billing_Dataset"))

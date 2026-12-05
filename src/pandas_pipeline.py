@@ -6,13 +6,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.billing_contract import (
+from .billing_contract import (
     BILLING_DATE,
     BILLING_PERIOD,
     BILL_COLUMNS,
     EVENT_TYPES,
 )
-from src.validation import require
+from .validation import require
 
 RAW_NAMES = (
     "buildings", "spaces", "accounts", "meters",

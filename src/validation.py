@@ -1,5 +1,7 @@
 """Shared, engine-independent checks for materialized billing DataFrames."""
 
+from collections.abc import Mapping, Sequence
+
 import numpy as np
 import pandas as pd
 
@@ -22,7 +24,7 @@ NUMERIC_TOLERANCES = {
 }
 
 
-def require(condition, message):
+def require(condition: bool, message: str) -> None:
     """Raise a runtime error when a data contract is violated.
 
     Assertions can be disabled with ``python -O``. Pipeline validation should
@@ -34,7 +36,13 @@ def require(condition, message):
         raise AssertionError(message)
 
 
-def assert_agreement(actual, expected, key, exact_columns, tolerances):
+def assert_agreement(
+    actual: pd.DataFrame,
+    expected: pd.DataFrame,
+    key: str,
+    exact_columns: Sequence[str],
+    tolerances: Mapping[str, float],
+) -> None:
     """Compare all selected fields by unique key, independent of row order."""
     require(
         actual[key].notna().all() and expected[key].notna().all(),
@@ -72,7 +80,7 @@ def assert_agreement(actual, expected, key, exact_columns, tolerances):
         )
 
 
-def validate_reference(frame):
+def validate_reference(frame: pd.DataFrame) -> None:
     """Validate the structural invariants required of the Pandas reference."""
     if frame.empty or list(frame.columns) != list(BILL_COLUMNS):
         raise ValueError("Expected nonempty 15-column billing reference")
@@ -87,7 +95,7 @@ def validate_reference(frame):
         require(np.isfinite(values).all(), f"Reference contains non-finite {col}")
 
 
-def validate_result(actual, expected, engine):
+def validate_result(actual: pd.DataFrame, expected: pd.DataFrame, engine: str) -> None:
     """Compare an engine result with the validated Pandas billing result."""
     if list(actual.columns) != list(expected.columns):
         raise ValueError(f"{engine}: output column mismatch")
