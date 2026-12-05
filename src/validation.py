@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 
+from .billing_contract import BILL_COLUMNS
+
 
 ENGINES = ("pandas", "dask", "spark")
 EXACT_COLUMNS = (
@@ -70,6 +72,21 @@ def assert_agreement(actual, expected, key, exact_columns, tolerances):
         )
 
 
+def validate_reference(frame):
+    """Validate the structural invariants required of the Pandas reference."""
+    if frame.empty or list(frame.columns) != list(BILL_COLUMNS):
+        raise ValueError("Expected nonempty 15-column billing reference")
+    require(
+        frame["account_id"].notna().all() and frame["account_id"].is_unique,
+        "Reference account IDs must be non-null and unique",
+    )
+    for col in EXACT_COLUMNS:
+        require(frame[col].notna().all(), f"Reference contains missing {col}")
+    for col in NUMERIC_TOLERANCES:
+        values = frame[col].to_numpy(dtype=float)
+        require(np.isfinite(values).all(), f"Reference contains non-finite {col}")
+
+
 def validate_result(actual, expected, engine):
     """Compare an engine result with the validated Pandas billing result."""
     if list(actual.columns) != list(expected.columns):
@@ -82,5 +99,5 @@ def validate_result(actual, expected, engine):
 
 __all__ = [
     "ENGINES", "EXACT_COLUMNS", "NUMERIC_TOLERANCES", "assert_agreement",
-    "require", "validate_result",
+    "require", "validate_reference", "validate_result",
 ]

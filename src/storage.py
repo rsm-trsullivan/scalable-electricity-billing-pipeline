@@ -1,12 +1,11 @@
 """Storage and reference-validation adapters for the billing application."""
 from pathlib import Path
-import json
 
 from .manifest import load_manifest
 from .pandas_pipeline import compute_bills_pandas
 from .parquet_compaction import compact, verify_exact
 from .parquet_output import parquet_runner, validate_parquet
-from .validation import validate_result
+from .validation import validate_reference
 
 
 def disjoint_output(root, source, destination):
@@ -29,17 +28,11 @@ def reference(root, source):
     if not (source / 'data').is_dir() or not (root / 'data').is_dir():
         raise ValueError('Source and dataset root must contain data/ directories')
     base = compute_bills_pandas(source)
-    if base.empty or len(base.columns) != 15:
-        raise ValueError('Expected nonempty 15-column billing reference')
-    validate_result(base, base, 'pandas')
+    validate_reference(base)
     if manifest_path.is_file():
         if root == source:
             raise ValueError('--source must be the original, unreplicated dataset')
-        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-        scale = manifest.get('scale')
-        if type(scale) is not int or scale < 1:
-            raise ValueError('Invalid scale in manifest')
-        manifest = load_manifest(root, scale, len(base))
+        manifest = load_manifest(root, base_count=len(base))
     else:
         manifest = dict(scale=1, expected_active_accounts=len(base), id_strides={
             col: int(base[col].max()) - int(base[col].min()) + 1

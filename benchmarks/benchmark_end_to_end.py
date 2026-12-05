@@ -27,6 +27,7 @@ from src.validation import (
     ENGINES,
     EXACT_COLUMNS,
     NUMERIC_TOLERANCES,
+    validate_reference,
     validate_result,
 )
 
@@ -224,7 +225,7 @@ def main(argv=None):
     expected = compute_bills_pandas(args.dataset_root)
     if expected.shape != (222_613, 15) or not expected["account_id"].is_unique:
         raise ValueError("Expected the full statewide dataset with 222,613 unique bills and 15 columns")
-    validate_result(expected, expected, "pandas")
+    validate_reference(expected)
     try:
         available_cpus = len(psutil.Process().cpu_affinity())
     except (AttributeError, NotImplementedError):

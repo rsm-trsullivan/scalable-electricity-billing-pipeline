@@ -27,7 +27,7 @@ from src.manifest import load_manifest
 from src.monitoring import MemorySampler
 from src.pandas_pipeline import compute_bills_pandas
 from src.parquet_output import BatchValidator, parquet_runner, validate_parquet
-from src.validation import ENGINES, validate_result
+from src.validation import ENGINES, validate_reference, validate_result
 
 
 def worker(args):
@@ -37,7 +37,7 @@ def worker(args):
     base = compute_bills_pandas(args.source.resolve())
     if base.shape != (222613, 15):
         raise ValueError('Expected original course billing dataset')
-    validate_result(base, base, 'pandas')
+    validate_reference(base)
     manifest = load_manifest(root, scale, len(base))
     records = []
     with parquet_runner(engine, root, args) as (write, settings):

@@ -25,7 +25,7 @@ from src.manifest import load_manifest
 from src.monitoring import MemorySampler, tree_rss
 from src.pandas_pipeline import compute_bills_pandas
 from src.parquet_output import BatchValidator
-from src.validation import ENGINES, validate_result
+from src.validation import ENGINES, validate_reference, validate_result
 
 
 def validate_scaled(actual, base, manifest, engine):
@@ -73,7 +73,7 @@ def worker(args):
     base = compute_bills_pandas(args.source)
     if base.shape != (222_613, 15):
         raise ValueError('Expected original 222,613-bill source dataset')
-    validate_result(base, base, 'pandas')
+    validate_reference(base)
     args.dataset_root = (args.datasets_dir / f'scale_{scale}x').resolve()
     manifest = load_manifest(args.dataset_root, scale, len(base))
     records = []
