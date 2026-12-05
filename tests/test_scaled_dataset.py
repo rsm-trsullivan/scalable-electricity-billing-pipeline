@@ -54,7 +54,7 @@ def test_scaled_keys_and_regional_layout(source, tmp_path):
     meters = get(out / "data/meters.csv.gz")
     assert sum(r["space_id"] == "" for r in meters) == 6
     readings = get(out / "data/meter_readings.csv.gz")
-    assert [r["reading_kwh"] for r in readings] == ["12.340", "56.789"] * 9
+    assert sorted(r["reading_kwh"] for r in readings) == sorted(["12.340", "56.789"] * 9)
     assert json.loads((out / "manifest.json").read_text())['scale'] == 3
     assert not list((out / "data").glob("expected*"))
 

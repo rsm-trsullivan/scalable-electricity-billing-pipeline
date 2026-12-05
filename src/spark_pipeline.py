@@ -16,6 +16,14 @@ from pyspark.sql.types import (
     BooleanType,
 )
 
+from src.billing_contract import (
+    BILLING_DATE,
+    BILLING_PERIOD,
+    BILL_COLUMNS,
+    EVENT_TYPES,
+    REGIONAL_TABLES,
+)
+
 L = LongType()
 D = DoubleType()
 S = StringType()
@@ -106,9 +114,6 @@ INPUT_TABLES = (
     "buildings", "spaces", "accounts", "meters", "meter_readings",
     "tariffs", "ledger",
 )
-REGIONAL_TABLES = {"spaces", "accounts", "meter_readings", "ledger"}
-
-
 def read_spark_tables(spark: SparkSession, dataset_root) -> dict[str, DataFrame]:
     """Load local course data, retaining the original regional file layout.
 
@@ -300,7 +305,7 @@ def compute_bills_spark(spark: SparkSession, dataset_root, return_stages=False):
         space_consumption_sdf, on=["space_id", "building_id", "region_id"], how="left"
     )
 
-    billing_date = "2026-09-30"
+    billing_date = BILLING_DATE.isoformat()
 
     # Select tariffs effective on the billing date
     current_tariffs_sdf = (
@@ -338,16 +343,12 @@ def compute_bills_spark(spark: SparkSession, dataset_root, return_stages=False):
         ),
     )
 
-    event_types = [
-        "UNPAID_BALANCE",
-        "ADVANCE_PAYMENT",
-        "OVERCHARGE_CREDIT",
-        "OTHER_DEBIT",
-        "OTHER_CREDIT",
-    ]
+    event_types = list(EVENT_TYPES)
 
     # September 2026 ledger events
-    ledger_billing_sdf = ledger_sdf.filter(F.col("billing_period_applied") == "2026-09")
+    ledger_billing_sdf = ledger_sdf.filter(
+        F.col("billing_period_applied") == BILLING_PERIOD
+    )
 
     # Conditional aggregation by event type
     ledger_aggregations = [
@@ -383,30 +384,14 @@ def compute_bills_spark(spark: SparkSession, dataset_root, return_stages=False):
     )
 
     final_bills_sdf = (
-        account_billed_sdf.withColumn("billing_period", F.lit("2026-09"))
+        account_billed_sdf.withColumn("billing_period", F.lit(BILLING_PERIOD))
         .withColumn("consumption_kwh", F.bround("consumption_kwh", 3))
         .withColumnRenamed("UNPAID_BALANCE", "prior_unpaid_balance")
         .withColumnRenamed("ADVANCE_PAYMENT", "advance_payment")
         .withColumnRenamed("OVERCHARGE_CREDIT", "overcharge_credit")
     )
 
-    bill_columns = [
-        "billing_period",
-        "account_id",
-        "space_id",
-        "building_id",
-        "region_id",
-        "customer_class",
-        "consumption_source",
-        "consumption_kwh",
-        "tariff_id",
-        "current_charge",
-        "prior_unpaid_balance",
-        "advance_payment",
-        "overcharge_credit",
-        "other_adjustment",
-        "amount_due",
-    ]
+    bill_columns = list(BILL_COLUMNS)
 
     final_bills_sdf = final_bills_sdf.select(*bill_columns)
 

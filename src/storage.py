@@ -2,11 +2,11 @@
 from pathlib import Path
 import json
 
-from benchmarks.benchmark_end_to_end import validate_result
-from benchmarks.benchmark_data_scaling import load_manifest
-from benchmarks.benchmark_parquet_output import parquet_runner, validate_parquet
-from benchmarks.benchmark_parquet_compaction import compact, verify_exact
-from src.pandas_pipeline import compute_bills_pandas
+from .manifest import load_manifest
+from .pandas_pipeline import compute_bills_pandas
+from .parquet_compaction import compact, verify_exact
+from .parquet_output import parquet_runner, validate_parquet
+from .validation import validate_result
 
 
 def disjoint_output(root, source, destination):

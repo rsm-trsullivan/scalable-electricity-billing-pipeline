@@ -6,6 +6,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from src.billing_contract import (
+    BILLING_DATE,
+    BILLING_PERIOD,
+    BILL_COLUMNS,
+    EVENT_TYPES,
+)
+from src.validation import require
+
 RAW_NAMES = (
     "buildings", "spaces", "accounts", "meters",
     "meter_readings", "tariffs", "ledger", "regions",
@@ -140,10 +148,13 @@ def compute_bills_pandas(dataset_root, return_stages=False):
         validate="one_to_one",
         indicator=True,
     )
-    assert account_consumption["_merge"].eq("both").all()
+    require(
+        account_consumption["_merge"].eq("both").all(),
+        "Some active accounts have no matching space consumption",
+    )
     account_consumption = account_consumption.drop(columns="_merge")
 
-    billing_date = pd.Timestamp("2026-09-30")
+    billing_date = pd.Timestamp(BILLING_DATE)
     tariffs = raw["tariffs"].copy()
     tariffs["effective_start"] = pd.to_datetime(tariffs["effective_start"])
     tariffs["effective_end"] = pd.to_datetime(tariffs["effective_end"])
@@ -159,7 +170,10 @@ def compute_bills_pandas(dataset_root, return_stages=False):
         indicator=True,
     )
 
-    assert account_priced["_merge"].eq("both").all()
+    require(
+        account_priced["_merge"].eq("both").all(),
+        "Some active accounts have no tariff effective on the billing date",
+    )
     account_priced = account_priced.drop(columns="_merge")
 
     c = account_priced["consumption_kwh"]
@@ -174,16 +188,15 @@ def compute_bills_pandas(dataset_root, return_stages=False):
         + tier2_kwh * account_priced["tier2_rate"]
         + tier3_kwh * account_priced["tier3_rate"]
     ).round(2)
-    ledger = (
-        raw["ledger"].loc[raw["ledger"]["billing_period_applied"] == "2026-09"].copy()
+    ledger = raw["ledger"].loc[
+        raw["ledger"]["billing_period_applied"] == BILLING_PERIOD
+    ].copy()
+    unknown_event_types = set(ledger["event_type"].dropna()) - set(EVENT_TYPES)
+    require(
+        not unknown_event_types,
+        f"Unsupported ledger event types: {sorted(unknown_event_types)}",
     )
-    event_types = [
-        "UNPAID_BALANCE",
-        "ADVANCE_PAYMENT",
-        "OVERCHARGE_CREDIT",
-        "OTHER_DEBIT",
-        "OTHER_CREDIT",
-    ]
+    event_types = list(EVENT_TYPES)
     ledger_totals = (
         ledger.pivot_table(
             index="account_id",
@@ -218,6 +231,18 @@ def compute_bills_pandas(dataset_root, return_stages=False):
         + ledger_pivot_signed["OTHER_DEBIT"]
         - ledger_pivot_signed["OTHER_CREDIT"]
     )
+    comparison_index = ledger_signed.index.union(calculated_effect.index)
+    signed_effect = ledger_signed.reindex(comparison_index, fill_value=0)
+    expected_effect = calculated_effect.reindex(comparison_index, fill_value=0)
+    require(
+        np.allclose(
+            signed_effect.to_numpy(dtype=float),
+            expected_effect.to_numpy(dtype=float),
+            rtol=0,
+            atol=1e-9,
+        ),
+        "Ledger amount_effect_on_due does not reconcile with event amounts",
+    )
     bills = account_billed.merge(
         raw["spaces"][["space_id", "has_individual_meter"]],
         on="space_id",
@@ -227,7 +252,7 @@ def compute_bills_pandas(dataset_root, return_stages=False):
     bills["consumption_source"] = np.where(
         bills["has_individual_meter"], "INDIVIDUAL_METER", "AREA_ALLOCATION"
     )
-    bills["billing_period"] = "2026-09"
+    bills["billing_period"] = BILLING_PERIOD
     bills = bills.rename(
         columns={
             "UNPAID_BALANCE": "prior_unpaid_balance",
@@ -236,23 +261,7 @@ def compute_bills_pandas(dataset_root, return_stages=False):
         }
     )
     bills["consumption_kwh"] = bills["consumption_kwh"].round(3)
-    bill_columns = [
-        "billing_period",
-        "account_id",
-        "space_id",
-        "building_id",
-        "region_id",
-        "customer_class",
-        "consumption_source",
-        "consumption_kwh",
-        "tariff_id",
-        "current_charge",
-        "prior_unpaid_balance",
-        "advance_payment",
-        "overcharge_credit",
-        "other_adjustment",
-        "amount_due",
-    ]
+    bill_columns = list(BILL_COLUMNS)
     bills = bills[bill_columns].sort_values("account_id").reset_index(drop=True)
     if return_stages:
         return bills, {

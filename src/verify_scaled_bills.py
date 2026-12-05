@@ -17,7 +17,6 @@ def verify_replication(base, scaled, manifest):
     scale = manifest["scale"]
     strides = manifest["id_strides"]
     base = base.sort_values("account_id").reset_index(drop=True)
-    scaled = scaled.sort_values("account_id").reset_index(drop=True)
     if list(base.columns) != list(scaled.columns):
         raise AssertionError("Billing schema mismatch")
     if len(scaled) != scale * len(base) or len(scaled) != manifest["expected_active_accounts"]:
@@ -27,17 +26,39 @@ def verify_replication(base, scaled, manifest):
             raise AssertionError("Missing or duplicate account ID")
         if frame.isna().any().any():
             raise AssertionError("Unexpected missing billing field")
+    account_stride = strides["account_id"]
+    base_account_min = int(base["account_id"].min())
+    base_account_max = int(base["account_id"].max())
+    seen_accounts = set()
+
     for replica in range(scale):
-        # Account namespace blocks cannot overlap, so sorted bills occur in
-        # replica order, even when some source accounts are inactive.
-        part = scaled.iloc[replica * len(base):(replica + 1) * len(base)].copy()
+        # Account namespace blocks cannot overlap, but output row order is not
+        # part of the data contract. Select each replica by its ID range.
+        account_min = base_account_min + replica * account_stride
+        account_max = base_account_max + replica * account_stride
+        part = scaled.loc[
+            scaled["account_id"].between(account_min, account_max)
+        ].copy()
+        if len(part) != len(base):
+            raise AssertionError(
+                f"Replica {replica + 1} has {len(part):,} bills; "
+                f"expected {len(base):,}"
+            )
+        replica_accounts = set(part["account_id"])
+        if seen_accounts.intersection(replica_accounts):
+            raise AssertionError("Replica account-ID ranges overlap")
+        seen_accounts.update(replica_accounts)
         for col in ("account_id", "space_id", "building_id"):
             part[col] = part[col] - replica * strides[col]
+        part = part.sort_values("account_id").reset_index(drop=True)
         pd.testing.assert_frame_equal(
-            part.reset_index(drop=True), base,
+            part, base,
             check_dtype=False, check_exact=False, rtol=0, atol=1e-8,
         )
         print(f"Replica {replica + 1}/{scale}: {len(part):,} bills match", flush=True)
+
+    if len(seen_accounts) != len(scaled):
+        raise AssertionError("Some scaled bills were not assigned to a replica")
 
 
 def main(argv=None):

@@ -1,6 +1,6 @@
 """Replicate the billing inputs with collision-free keys and regional locality.
 
-Run from the repository root: python -m scripts.generate_scaled_dataset --scale 2
+Run from the repository root: python -m src.generate_scaled_dataset --scale 2
 Only original input tables are copied; expected answer files are not generated.
 """
 from __future__ import annotations
@@ -15,9 +15,10 @@ from pathlib import Path
 import shutil
 import tempfile
 
+from src.billing_contract import REGIONAL_TABLES
+
 TABLES = ("regions", "tariffs", "buildings", "spaces", "accounts", "meters", "meter_readings", "ledger")
 PK = {"regions": "region_id", "tariffs": "tariff_id", "buildings": "building_id", "spaces": "space_id", "accounts": "account_id", "meters": "meter_id", "ledger": "ledger_event_id"}
-REGIONAL = {"spaces", "accounts", "meter_readings", "ledger"}
 # Identifier namespaces shared by primary and foreign keys.
 NAMESPACE = {"building_id": "building_id", "space_id": "space_id", "account_id": "account_id", "meter_id": "meter_id", "master_meter_id": "meter_id", "ledger_event_id": "ledger_event_id"}
 IDS = {
@@ -30,6 +31,7 @@ IDS = {
     "ledger": {"ledger_event_id", "account_id", "region_id"},
 }
 MAX_LONG = 2**63 - 1
+REFERENCE_TABLES = frozenset({"regions", "tariffs"})
 
 
 def integer_id(value):
@@ -130,6 +132,86 @@ def inspect_source(raw):
     return counts, sorted(indexes["regions"]), strides, maxima, active_accounts
 
 
+def _write_scaled_table(raw, target, table, scale, regions, strides, counts, compresslevel):
+    """Write one table while reading its source exactly once."""
+    dest = target / "data" / f"{table}.csv.gz"
+    if table in REFERENCE_TABLES:
+        shutil.copyfile(raw / dest.name, dest)
+        return {"rows": counts[table]}
+
+    regional_counts = {region: 0 for region in regions}
+    written = 0
+    namespace_columns = [col for col in IDS[table] if col in NAMESPACE]
+
+    with ExitStack() as stack:
+        raw_handle = stack.enter_context(
+            gzip.open(
+                dest,
+                "wt",
+                encoding="utf-8",
+                newline="",
+                compresslevel=compresslevel,
+            )
+        )
+        region_handles = {}
+        if table in REGIONAL_TABLES:
+            folder = target / "partitioned_by_region" / table
+            folder.mkdir()
+            for region in regions:
+                region_handles[region] = stack.enter_context(
+                    gzip.open(
+                        folder / f"region_id={region}.csv.gz",
+                        "wt",
+                        encoding="utf-8",
+                        newline="",
+                        compresslevel=compresslevel,
+                    )
+                )
+
+        with source_rows(raw, table) as (header, rows):
+            raw_writer = csv.DictWriter(
+                raw_handle,
+                fieldnames=header,
+                lineterminator="\n",
+            )
+            raw_writer.writeheader()
+            region_writers = {
+                region: csv.DictWriter(
+                    handle,
+                    fieldnames=header,
+                    lineterminator="\n",
+                )
+                for region, handle in region_handles.items()
+            }
+            for writer in region_writers.values():
+                writer.writeheader()
+
+            for row in rows:
+                ids = parse_ids(table, row)
+                for replica in range(scale):
+                    output_row = row.copy()
+                    for column in namespace_columns:
+                        offset = replica * strides[NAMESPACE[column]]
+                        output_row[column] = (
+                            "" if ids[column] is None else str(ids[column] + offset)
+                        )
+
+                    raw_writer.writerow(output_row)
+                    written += 1
+                    if table in REGIONAL_TABLES:
+                        region = ids["region_id"]
+                        region_writers[region].writerow(output_row)
+                        regional_counts[region] += 1
+
+    if written != scale * counts[table]:
+        raise RuntimeError(f"Unexpected row count for {table}")
+
+    info = {"rows": written}
+    if table in REGIONAL_TABLES:
+        info["rows_by_region"] = regional_counts
+    return info
+
+
 def generate_scaled_dataset(source, output, scale, compresslevel=6):
     source, output = Path(source).resolve(), Path(output).resolve()
     if not isinstance(scale, int) or scale < 1:
@@ -151,57 +233,36 @@ def generate_scaled_dataset(source, output, scale, compresslevel=6):
         target = Path(tmp) / "dataset"
         (target / "data").mkdir(parents=True)
         (target / "partitioned_by_region").mkdir()
-        manifest = {"scale": scale, "source": str(source), "compression_level": compresslevel,
-                    "id_strides": strides, "regions": regions, "tables": {},
-                    "expected_active_accounts": active * scale,
-                    "regional_layout": "one gzip file per region per regional table",
-                    "reference_tables": ["regions", "tariffs"],
-                    "expected_reference_outputs_copied": False}
+        manifest = {
+            "scale": scale,
+            "source": str(source),
+            "compression_level": compresslevel,
+            "id_strides": strides,
+            "regions": regions,
+            "tables": {},
+            "expected_active_accounts": active * scale,
+            "regional_layout": "one gzip file per region per regional table",
+            "row_order": "row-major replicas; row order is not semantic",
+            "reference_tables": sorted(REFERENCE_TABLES),
+            "expected_reference_outputs_copied": False,
+        }
         for table in TABLES:
-            dest = target / "data" / f"{table}.csv.gz"
-            if table in {"regions", "tariffs"}:
-                shutil.copyfile(raw / dest.name, dest)
-                manifest["tables"][table] = {"rows": counts[table]}
-                continue
-            regional_counts = {region: 0 for region in regions}
-            written = 0
-            with ExitStack() as stack:
-                raw_handle = stack.enter_context(gzip.open(dest, "wt", encoding="utf-8", newline="", compresslevel=compresslevel))
-                region_handles = {}
-                if table in REGIONAL:
-                    folder = target / "partitioned_by_region" / table
-                    folder.mkdir()
-                    for region in regions:
-                        region_handles[region] = stack.enter_context(gzip.open(folder / f"region_id={region}.csv.gz", "wt", encoding="utf-8", newline="", compresslevel=compresslevel))
-                raw_writer = None
-                for replica in range(scale):
-                    with source_rows(raw, table) as (header, rows):
-                        if raw_writer is None:
-                            raw_writer = csv.DictWriter(raw_handle, fieldnames=header, lineterminator="\n")
-                            raw_writer.writeheader()
-                            region_writers = {r: csv.DictWriter(f, fieldnames=header, lineterminator="\n") for r, f in region_handles.items()}
-                            for writer in region_writers.values():
-                                writer.writeheader()
-                        # Same namespace and offset for every PK/FK occurrence.
-                        offsets = {col: replica * strides[NAMESPACE[col]] for col in IDS[table] if col in NAMESPACE}
-                        for row in rows:
-                            ids = parse_ids(table, row)
-                            for col, offset in offsets.items():
-                                row[col] = "" if ids[col] is None else str(ids[col] + offset)
-                            raw_writer.writerow(row)
-                            written += 1
-                            if table in REGIONAL:
-                                region = ids["region_id"]
-                                region_writers[region].writerow(row)
-                                regional_counts[region] += 1
-            if written != scale * counts[table]:
-                raise RuntimeError(f"Unexpected row count for {table}")
-            info = {"rows": written}
-            if table in REGIONAL:
-                info["rows_by_region"] = regional_counts
+            info = _write_scaled_table(
+                raw,
+                target,
+                table,
+                scale,
+                regions,
+                strides,
+                counts,
+                compresslevel,
+            )
             manifest["tables"][table] = info
-            print(f"{table}: {written:,} rows", flush=True)
-        (target / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            print(f"{table}: {info['rows']:,} rows", flush=True)
+        (target / "manifest.json").write_text(
+            json.dumps(manifest, indent=2) + "\n",
+            encoding="utf-8",
+        )
         if output.exists():
             raise FileExistsError(output)
         target.rename(output)

@@ -122,10 +122,10 @@ def test_failed_compaction_never_publishes(tmp_path, fake_dependencies, monkeypa
 def test_real_parquet_and_duckdb_roundtrip(tmp_path, monkeypatch):
     pytest.importorskip('pyarrow')
     pytest.importorskip('duckdb')
-    from benchmarks import benchmark_parquet_output
+    from src import parquet_output
     args=arguments(tmp_path,'--compact')
     monkeypatch.setattr(storage,'compute_bills_pandas',lambda root:base_frame())
-    monkeypatch.setattr(benchmark_parquet_output,'compute_bills_pandas',lambda root:base_frame())
+    monkeypatch.setattr(parquet_output,'compute_bills_pandas',lambda root:base_frame())
     metadata=pipeline.run(args)
     assert metadata['final_storage']['bills']==2
     assert metadata['final_storage']['parquet_files']==2

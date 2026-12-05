@@ -9,6 +9,13 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 
+from src.billing_contract import (
+    BILLING_DATE,
+    BILLING_PERIOD,
+    BILL_COLUMNS,
+    EVENT_TYPES,
+)
+
 
 def read_region_partitioned_csv(table_name, partition_root):
     paths = sorted((Path(partition_root) / table_name).rglob("*.csv.gz"))
@@ -218,7 +225,7 @@ def compute_bills_dask(dataset_root, return_stages=False):
         space_consumption_dd, on=["space_id", "building_id", "region_id"], how="left"
     )
 
-    billing_date = pd.Timestamp("2026-09-30")
+    billing_date = pd.Timestamp(BILLING_DATE)
 
     tariffs_dd["effective_start"] = dd.to_datetime(tariffs_dd["effective_start"])
     tariffs_dd["effective_end"] = dd.to_datetime(tariffs_dd["effective_end"])
@@ -234,15 +241,11 @@ def compute_bills_dask(dataset_root, return_stages=False):
     current_tariffs_dd = current_tariffs_dd.astype({"region_id": "int64"})
 
     ledger_dd = regional_inputs["ledger"]
-    ledger_dd = ledger_dd.loc[ledger_dd["billing_period_applied"] == "2026-09"].copy()
+    ledger_dd = ledger_dd.loc[
+        ledger_dd["billing_period_applied"] == BILLING_PERIOD
+    ].copy()
 
-    event_types = [
-        "UNPAID_BALANCE",
-        "ADVANCE_PAYMENT",
-        "OVERCHARGE_CREDIT",
-        "OTHER_DEBIT",
-        "OTHER_CREDIT",
-    ]
+    event_types = list(EVENT_TYPES)
 
     # Each event contributes to its corresponding column
     ledger_events_dd = ledger_dd[["account_id", "event_type", "amount"]].copy()
@@ -289,23 +292,7 @@ def compute_bills_dask(dataset_root, return_stages=False):
         finish_ledger_partition, meta=billing_meta
     )
 
-    bill_columns = [
-        "billing_period",
-        "account_id",
-        "space_id",
-        "building_id",
-        "region_id",
-        "customer_class",
-        "consumption_source",
-        "consumption_kwh",
-        "tariff_id",
-        "current_charge",
-        "prior_unpaid_balance",
-        "advance_payment",
-        "overcharge_credit",
-        "other_adjustment",
-        "amount_due",
-    ]
+    bill_columns = list(BILL_COLUMNS)
 
     def finalize_partition(pdf):
         pdf = pdf.reset_index(drop=True).copy()
@@ -318,7 +305,7 @@ def compute_bills_dask(dataset_root, return_stages=False):
             }
         )
 
-        pdf["billing_period"] = "2026-09"
+        pdf["billing_period"] = BILLING_PERIOD
         pdf["consumption_kwh"] = pdf["consumption_kwh"].round(3)
 
         return pdf[bill_columns]

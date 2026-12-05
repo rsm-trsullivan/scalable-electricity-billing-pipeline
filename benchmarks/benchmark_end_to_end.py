@@ -23,32 +23,12 @@ import pandas as pd
 import psutil
 
 from src.pandas_pipeline import compute_bills_pandas
-from src.validation import assert_agreement
-
-ENGINES = ("pandas", "dask", "spark")
-EXACT_COLUMNS = (
-    "billing_period", "space_id", "building_id", "region_id",
-    "customer_class", "consumption_source", "tariff_id",
+from src.validation import (
+    ENGINES,
+    EXACT_COLUMNS,
+    NUMERIC_TOLERANCES,
+    validate_result,
 )
-NUMERIC_TOLERANCES = {
-    "consumption_kwh": 0.001 + 1e-9,
-    "current_charge": 0.01 + 1e-9,
-    "prior_unpaid_balance": 1e-9,
-    "advance_payment": 1e-9,
-    "overcharge_credit": 1e-9,
-    "other_adjustment": 1e-9,
-    "amount_due": 0.01 + 1e-9,
-}
-
-
-def validate_result(actual, expected, engine):
-    """Check every output field against the validated Pandas implementation."""
-    if list(actual.columns) != list(expected.columns):
-        raise ValueError(f"{engine}: output column mismatch")
-    tolerances = dict(NUMERIC_TOLERANCES)
-    if engine in ("pandas", "dask"):
-        tolerances["consumption_kwh"] = 1e-7
-    assert_agreement(actual, expected, "account_id", EXACT_COLUMNS, tolerances)
 
 
 @contextmanager

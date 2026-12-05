@@ -13,90 +13,26 @@ import random
 import statistics
 import subprocess
 import sys
-import threading
 from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
 
 import pandas as pd
-import psutil
 
-from benchmarks.benchmark_end_to_end import ENGINES, engine_runner, validate_result
+from benchmarks.benchmark_end_to_end import engine_runner
+from src.manifest import load_manifest
+from src.monitoring import MemorySampler, tree_rss
 from src.pandas_pipeline import compute_bills_pandas
-
-
-def load_manifest(root, scale, base_count):
-    manifest = json.loads((root / 'manifest.json').read_text())
-    if manifest['scale'] != scale or manifest['expected_active_accounts'] != scale * base_count:
-        raise ValueError(f'Inconsistent manifest: {root}')
-    for key in ('account_id', 'space_id', 'building_id'):
-        if not isinstance(manifest['id_strides'][key], int) or manifest['id_strides'][key] <= 0:
-            raise ValueError(f'Invalid stride: {key}')
-    return manifest
+from src.parquet_output import BatchValidator
+from src.validation import ENGINES, validate_result
 
 
 def validate_scaled(actual, base, manifest, engine):
     """Check every bill against its original counterpart, not a scaled Pandas run."""
-    n = len(base)
-    if list(actual.columns) != list(base.columns):
-        raise AssertionError('Billing schema mismatch')
-    if len(actual) != manifest['expected_active_accounts'] or len(actual) != n * manifest['scale']:
-        raise AssertionError('Unexpected billing row count')
-    if actual['account_id'].isna().any() or not actual['account_id'].is_unique:
-        raise AssertionError('Missing or duplicate account ID')
-    ordered = actual.sort_values('account_id')
-    for i in range(manifest['scale']):
-        part = ordered.iloc[i*n:(i+1)*n].copy()
-        for col in ('account_id', 'space_id', 'building_id'):
-            part[col] = part[col] - i * manifest['id_strides'][col]
-        validate_result(part, base, engine)
-
-
-def tree_rss(process):
-    """Summed resident bytes; shared pages may be counted more than once."""
-    total = 0
-    for p in [process, *process.children(recursive=True)]:
-        try:
-            total += p.memory_info().rss
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            pass
-    return total
-
-
-class MemorySampler:
-    def __init__(self, interval=0.05):
-        self.interval = interval
-        self.process = psutil.Process()
-        self.stop = threading.Event()
-        self.error = None
-        self.baseline = self.peak = 0
-        self.samples = 0
-
-    def _sample(self):
-        self.peak = max(self.peak, tree_rss(self.process))
-        self.samples += 1
-
-    def _loop(self):
-        try:
-            while not self.stop.wait(self.interval):
-                self._sample()
-        except Exception as exc:
-            self.error = exc
-
-    def __enter__(self):
-        self.baseline = self.peak = tree_rss(self.process)
-        self.samples = 1
-        self.thread = threading.Thread(target=self._loop, daemon=True)
-        self.thread.start()
-        return self
-
-    def __exit__(self, typ, value, trace):
-        self.stop.set()
-        self.thread.join()
-        self._sample()
-        if self.error is not None and typ is None:
-            raise self.error
+    validator = BatchValidator(base, manifest, engine)
+    validator.add(actual)
+    validator.finish()
 
 
 def write_json(path, obj):

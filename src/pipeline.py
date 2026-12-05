@@ -17,8 +17,8 @@ import tempfile
 from time import perf_counter
 from importlib.metadata import version, PackageNotFoundError
 
-from src import storage, analytics
-from benchmarks.benchmark_data_scaling import MemorySampler
+from . import analytics, storage
+from .monitoring import MemorySampler
 
 
 def now():

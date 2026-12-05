@@ -2,7 +2,7 @@
 from pathlib import Path
 import csv
 
-from benchmarks.benchmark_duckdb_queries import QUERIES, parameters
+from .analytics_queries import QUERIES, parameters
 
 REPORTS = {
     'q1_total': 'billing_summary.csv',
